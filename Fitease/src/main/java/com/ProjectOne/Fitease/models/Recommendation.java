@@ -1,5 +1,6 @@
 package com.ProjectOne.Fitease.models;
 
+import com.fasterxml.jackson.annotation.JsonBackReference;
 import jakarta.persistence.*;
 import lombok.*;
 import org.hibernate.annotations.JdbcTypeCode;
@@ -37,10 +38,12 @@ public class Recommendation
 
     @ManyToOne
     @JoinColumn(name = "UserId",nullable = false, foreignKey = @ForeignKey(name = "recommend_User"))
+    @JsonBackReference
     private Users users;
 
     @ManyToOne
     @JoinColumn(name = "activity_id",nullable = false, foreignKey = @ForeignKey(name = "recommend_activity"))
+    @JsonBackReference
     private Activity activity;
 
 

@@ -1,7 +1,9 @@
 package com.ProjectOne.Fitease.models;
 
 
+import com.fasterxml.jackson.annotation.JsonBackReference;
 import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonManagedReference;
 import jakarta.persistence.*;
 import lombok.*;
 import org.hibernate.annotations.JdbcType;
@@ -37,6 +39,7 @@ public class Activity {
     @JoinColumn(
             name = "User_id",nullable = false, foreignKey = @ForeignKey(name = "fk_activity_user")
     )
+    @JsonBackReference
     private Users users;
 
     @OneToMany(
@@ -44,5 +47,6 @@ public class Activity {
             cascade = CascadeType.ALL,
             orphanRemoval = true
     )
+    @JsonManagedReference
     private List<Recommendation> recommendations;
 }
