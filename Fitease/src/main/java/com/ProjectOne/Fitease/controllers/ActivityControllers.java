@@ -45,4 +45,9 @@ public class ActivityControllers {
 
     }
 
+    @GetMapping("/user/{user_id}")
+    public List<Activity> giveActivityByUser(@PathVariable("user_id") String id){
+        return actvityService.findActivitythroughUserId(id);
+    }
+
 }

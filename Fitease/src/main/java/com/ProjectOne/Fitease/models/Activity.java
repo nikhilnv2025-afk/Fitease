@@ -37,7 +37,7 @@ public class Activity {
 
     @ManyToOne
     @JoinColumn(
-            name = "User_id",nullable = false, foreignKey = @ForeignKey(name = "fk_activity_user")
+            name = "Userid",nullable = false, foreignKey = @ForeignKey(name = "fk_activity_user")
     )
     @JsonBackReference
     private Users users;
@@ -47,6 +47,6 @@ public class Activity {
             cascade = CascadeType.ALL,
             orphanRemoval = true
     )
-    @JsonManagedReference
+    @JsonManagedReference("activity-recommendation")
     private List<Recommendation> recommendations;
 }

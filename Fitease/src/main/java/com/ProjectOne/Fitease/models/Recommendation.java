@@ -37,13 +37,13 @@ public class Recommendation
     private LocalDateTime updatedAt;
 
     @ManyToOne
-    @JoinColumn(name = "UserId",nullable = false, foreignKey = @ForeignKey(name = "recommend_User"))
-    @JsonBackReference
+    @JoinColumn(name = "userid",nullable = false, foreignKey = @ForeignKey(name = "recommend_User"))
+    @JsonBackReference("user-recommendation")
     private Users users;
 
     @ManyToOne
     @JoinColumn(name = "activity_id",nullable = false, foreignKey = @ForeignKey(name = "recommend_activity"))
-    @JsonBackReference
+    @JsonBackReference("activity-recommendation")
     private Activity activity;
 
 

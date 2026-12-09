@@ -44,7 +44,7 @@ public class Users {
             cascade = CascadeType.ALL, orphanRemoval = true
     )
 //    @JsonIgnore // spring boot will convert the data automatically to json to avoid that we use this
-    @JsonManagedReference
+    @JsonManagedReference("user-recommendation")
     private List<Recommendation> recommendations = new ArrayList<>();
 
 }

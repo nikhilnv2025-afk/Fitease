@@ -33,9 +33,17 @@ public class ActvityService {
 
     public ActivityResponseDTO updateActivity(String id, ActivityDTO activityDTO){
             var user = activityRepo.findById(id).orElse(null);
-            user.setActivityType(activityDTO.activityType());
-            user.setDuration(activityDTO.duration());
-            user.setCaloriesBurned(activityDTO.caloriesBurned());
+            if(activityDTO.activityType()!=null){
+                user.setActivityType(activityDTO.activityType());
+            }
+            if (activityDTO.duration()!=null){
+                user.setDuration(activityDTO.duration());
+            }
+            if(activityDTO.caloriesBurned()!=null){
+                user.setCaloriesBurned(activityDTO.caloriesBurned());
+            }
+
+
             activityRepo.save(user);
             return activityMapper.toActivityResponseDTO(user);
 
@@ -47,6 +55,10 @@ public class ActvityService {
             activityRepo.delete(activity);
             return "ACTIVITY DELETED";
         }).orElse(null);
+    }
+
+    public List<Activity> findActivitythroughUserId(String user_id){
+        return activityRepo.findByUsers_Id(user_id);
     }
 
 }
