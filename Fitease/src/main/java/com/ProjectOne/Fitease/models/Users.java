@@ -25,6 +25,7 @@ public class Users {
     @Column(nullable = false)
     private String email;
     @Column(nullable = false)
+    @JsonIgnore
     private String password;
     @CreationTimestamp // it is used to generate the creation time automatically
     private LocalDateTime createdAt;

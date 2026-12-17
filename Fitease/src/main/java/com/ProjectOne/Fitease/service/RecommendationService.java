@@ -8,7 +8,9 @@ import com.ProjectOne.Fitease.repositories.ActivityRepo;
 import com.ProjectOne.Fitease.repositories.RecommendationRepo;
 import com.ProjectOne.Fitease.repositories.UsersRepo;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 
@@ -20,23 +22,35 @@ public class RecommendationService {
     private final ActivityRepo activityRepo;
     private final UsersRepo usersRepo;
 
-
-    public RecommendationResponseDTO generateRecommendation(RecommendationsDTO dto){
-     var recommendation = recommendationMapper.toRecommendation(dto);
-     return recommendationMapper.toRecommendationResponse(recommendationRepo.save(recommendation));
-
+    public RecommendationResponseDTO generateRecommendation(RecommendationsDTO dto, String userId){
+        var activity = activityRepo.findById(dto.activity_id())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Activity not found."));
+        requireActivityOwner(activity.getUsers().getId(), userId);
+        var user = usersRepo.findById(userId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "The authenticated user no longer exists."));
+        var recommendation = recommendationMapper.toRecommendation(dto, activity, user);
+        return recommendationMapper.toRecommendationResponse(recommendationRepo.save(recommendation));
 
     }
 
-    public List<Recommendation> readRecommendationByActivity(String id){
-        return recommendationRepo.findByActivityId(id);
+    public List<Recommendation> readRecommendationByActivity(String activityId, String userId){
+        return recommendationRepo.findByActivityIdAndUsers_Id(activityId, userId);
     }
 
-    public List<Recommendation> readRecommendationByUsers(String id){
-        return recommendationRepo.findByUsers_Id(id);
+    public List<Recommendation> readRecommendationByUsers(String requestedUserId, String userId){
+        if (!requestedUserId.equals(userId)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You cannot access another user's recommendations.");
+        }
+        return recommendationRepo.findByUsers_Id(userId);
     }
 
-    public List<Recommendation> readRecommendationall(){
-        return recommendationRepo.findAll();
+    public List<Recommendation> readRecommendationall(String userId){
+        return recommendationRepo.findByUsers_Id(userId);
+    }
+
+    private void requireActivityOwner(String activityOwnerId, String authenticatedUserId) {
+        if (!activityOwnerId.equals(authenticatedUserId)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You cannot access another user's activity.");
+        }
     }
 }

@@ -10,5 +10,7 @@ import java.util.List;
 public interface RecommendationRepo extends JpaRepository<Recommendation,String> {
     List<Recommendation> findByActivityId(String id);
 
+    List<Recommendation> findByActivityIdAndUsers_Id(String activityId, String userId);
+
     List<Recommendation> findByUsers_Id(String id);
 }
