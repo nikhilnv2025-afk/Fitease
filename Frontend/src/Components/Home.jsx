@@ -30,6 +30,10 @@ export const Home = () => {
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [pageError, setPageError] = useState('')
   const [formMessage, setFormMessage] = useState({ type: '', text: '' })
+  const [generationState, setGenerationState] = useState({})
+  const [generatedRecommendations, setGeneratedRecommendations] = useState({})
+  const [saveState, setSaveState] = useState({})
+  const [deleteState, setDeleteState] = useState({})
 
   useEffect(() => {
     let isMounted = true
@@ -134,6 +138,233 @@ export const Home = () => {
     sessionStorage.removeItem('fiteaseToken')
     localStorage.removeItem('fiteaseToken')
     window.location.assign('/')
+  }
+
+  const handleGenerateSuggestion = async (activity) => {
+    const activityId = activity.id
+    const duration = Number(activity.duration)
+    const caloriesBurned = Number(activity.caloriesBurned)
+
+    setSaveState((current) => {
+      const next = { ...current }
+      delete next[activityId]
+      return next
+    })
+
+    if (
+      !activity.activityType
+      || !Number.isInteger(duration)
+      || duration <= 0
+      || !Number.isInteger(caloriesBurned)
+      || caloriesBurned < 0
+    ) {
+      setGenerationState((current) => ({
+        ...current,
+        [activityId]: { status: 'error', message: 'This activity has invalid exercise data.' },
+      }))
+      return
+    }
+
+    setGenerationState((current) => ({
+      ...current,
+      [activityId]: { status: 'loading', message: '' },
+    }))
+
+    try {
+      const response = await fetch('/ai/generate-recommendation', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          activityType: activity.activityType,
+          duration,
+          caloriesBurned,
+        }),
+      })
+
+      if (!response.ok) {
+        let message = `Could not generate a recommendation (HTTP ${response.status}).`
+        try {
+          const errorBody = await response.json()
+          if (typeof errorBody.detail === 'string') {
+            message = errorBody.detail
+          } else if (Array.isArray(errorBody.detail)) {
+            message = errorBody.detail.map((issue) => issue.msg).join('; ')
+          }
+        } catch {
+          // Keep the HTTP status message if the service did not return JSON.
+        }
+
+        setGenerationState((current) => ({
+          ...current,
+          [activityId]: { status: 'error', message },
+        }))
+        return
+      }
+
+      const recommendation = await response.json()
+      setGeneratedRecommendations((current) => ({
+        ...current,
+        [activityId]: recommendation,
+      }))
+      setGenerationState((current) => ({
+        ...current,
+        [activityId]: {
+          status: 'success',
+          message: 'Recommendation generated for this page only; it is not saved.',
+        },
+      }))
+    } catch {
+      setGenerationState((current) => ({
+        ...current,
+        [activityId]: {
+          status: 'error',
+          message: 'Could not reach the Python AI service. Check that it is running on port 8001.',
+        },
+      }))
+    }
+  }
+
+  const handleSaveRecommendation = async (activity) => {
+    const activityId = activity.id
+    const recommendation = generatedRecommendations[activityId]
+    if (!recommendation) return
+
+    setSaveState((current) => ({
+      ...current,
+      [activityId]: { status: 'loading', message: '' },
+    }))
+
+    try {
+      const response = await apiFetch('/api/recommendation/generate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          type: 'GEMINI',
+          recommendation: recommendation.recommendation,
+          improvements: recommendation.improvements,
+          suggestion: recommendation.suggestion,
+          safety: recommendation.safety,
+          activity_id: activityId,
+        }),
+      })
+
+      if (response.status === 401) {
+        clearSessionAndRedirect()
+        return
+      }
+      if (!response.ok) {
+        setSaveState((current) => ({
+          ...current,
+          [activityId]: {
+            status: 'error',
+            message: 'Could not save this recommendation. Please try again.',
+          },
+        }))
+        return
+      }
+
+      setSaveState((current) => ({
+        ...current,
+        [activityId]: { status: 'success', message: 'Recommendation saved to your activity.' },
+      }))
+      try {
+        const refreshResponse = await apiFetch('/api/activity/mine')
+        if (refreshResponse.status === 401) {
+          clearSessionAndRedirect()
+          return
+        }
+        if (!refreshResponse.ok) {
+          setSaveState((current) => ({
+            ...current,
+            [activityId]: {
+              status: 'success',
+              message: 'Recommendation saved. Reload the activity list to see it with your saved recommendations.',
+            },
+          }))
+          return
+        }
+
+        setActivities(await refreshResponse.json())
+        setGeneratedRecommendations((current) => {
+          const next = { ...current }
+          delete next[activityId]
+          return next
+        })
+      } catch {
+        setSaveState((current) => ({
+          ...current,
+          [activityId]: {
+            status: 'success',
+            message: 'Recommendation saved, but the activity list could not be refreshed.',
+          },
+        }))
+      }
+    } catch {
+      setSaveState((current) => ({
+        ...current,
+        [activityId]: {
+          status: 'error',
+          message: 'Could not reach the server to save this recommendation.',
+        },
+      }))
+    }
+  }
+
+  const handleDeleteActivity = async (activityId) => {
+    if (!window.confirm('Delete this activity and its saved recommendations? This cannot be undone.')) {
+      return
+    }
+
+    setDeleteState((current) => ({
+      ...current,
+      [activityId]: { status: 'loading', message: '' },
+    }))
+
+    try {
+      const response = await apiFetch(`/api/activity/delete/${encodeURIComponent(activityId)}`, {
+        method: 'DELETE',
+      })
+
+      if (response.status === 401) {
+        clearSessionAndRedirect()
+        return
+      }
+      if (!response.ok) {
+        setDeleteState((current) => ({
+          ...current,
+          [activityId]: {
+            status: 'error',
+            message: 'Could not delete this activity. Please try again.',
+          },
+        }))
+        return
+      }
+
+      setActivities((current) => current.filter((activity) => activity.id !== activityId))
+      setGeneratedRecommendations((current) => {
+        const next = { ...current }
+        delete next[activityId]
+        return next
+      })
+      setGenerationState((current) => {
+        const next = { ...current }
+        delete next[activityId]
+        return next
+      })
+      setSaveState((current) => {
+        const next = { ...current }
+        delete next[activityId]
+        return next
+      })
+    } catch {
+      setDeleteState((current) => ({
+        ...current,
+        [activityId]: {
+          status: 'error',
+          message: 'Could not reach the server to delete this activity.',
+        },
+      }))
+    }
   }
 
   if (isLoading) {
@@ -245,14 +476,29 @@ export const Home = () => {
             </div>
           ) : (
             <div className="activity-list">
-              {activities.map((activity) => (
-                <article className="activity-card" key={activity.id}>
+              {activities.map((activity) => {
+                const generatedRecommendation = generatedRecommendations[activity.id]
+
+                return (
+                  <article className="activity-card" key={activity.id}>
                     <div className="activity-card-heading">
                       <span aria-hidden="true" className="activity-type-icon">↗</span>
                       <div>
                         <h3>{displayActivityType(activity.activityType)}</h3>
                         <p>{activity.duration} min <span aria-hidden="true">·</span> {activity.caloriesBurned} kcal</p>
                       </div>
+                      <button
+                        className="activity-delete"
+                        disabled={
+                          deleteState[activity.id]?.status === 'loading'
+                          || generationState[activity.id]?.status === 'loading'
+                          || saveState[activity.id]?.status === 'loading'
+                        }
+                        onClick={() => handleDeleteActivity(activity.id)}
+                        type="button"
+                      >
+                        {deleteState[activity.id]?.status === 'loading' ? 'Deleting...' : 'Delete activity'}
+                      </button>
                     </div>
                     <div className="activity-recommendations">
                       <h4>Recommendations</h4>
@@ -284,12 +530,91 @@ export const Home = () => {
                             )}
                           </div>
                         ))
-                      ) : (
+                      ) : !generatedRecommendation ? (
                         <p className="recommendation-empty">No recommendation is available for this activity yet.</p>
+                      ) : null}
+                      {generatedRecommendation && (
+                        <div className="recommendation-item">
+                          <p className="recommendation-type">
+                            {saveState[activity.id]?.status === 'success'
+                              ? 'Generated just now · saved'
+                              : 'Generated just now · not saved'}
+                          </p>
+                          <p>{generatedRecommendation.recommendation}</p>
+                          {generatedRecommendation.suggestion?.length > 0 && (
+                            <ul>
+                              {generatedRecommendation.suggestion.map((suggestion, index) => (
+                                <li key={`generated-suggestion-${activity.id}-${index}`}>{suggestion}</li>
+                              ))}
+                            </ul>
+                          )}
+                          {generatedRecommendation.improvements?.length > 0 && (
+                            <ul>
+                              {generatedRecommendation.improvements.map((improvement, index) => (
+                                <li key={`generated-improvement-${activity.id}-${index}`}>{improvement}</li>
+                              ))}
+                            </ul>
+                          )}
+                          {generatedRecommendation.safety?.length > 0 && (
+                            <p className="recommendation-safety">
+                              Safety: {generatedRecommendation.safety.join(' ')}
+                            </p>
+                          )}
+                        </div>
                       )}
+                      <div className="recommendation-actions">
+                        <button
+                          disabled={
+                            generationState[activity.id]?.status === 'loading'
+                            || saveState[activity.id]?.status === 'loading'
+                          }
+                          onClick={() => handleGenerateSuggestion(activity)}
+                          type="button"
+                        >
+                          {generationState[activity.id]?.status === 'loading'
+                            ? 'Generating...'
+                            : 'Generate suggestion'}
+                        </button>
+                        {generatedRecommendation && saveState[activity.id]?.status !== 'success' && (
+                          <button
+                            className="recommendation-save"
+                            disabled={saveState[activity.id]?.status === 'loading'}
+                            onClick={() => handleSaveRecommendation(activity)}
+                            type="button"
+                          >
+                            {saveState[activity.id]?.status === 'loading'
+                              ? 'Saving...'
+                              : 'Save recommendation'}
+                          </button>
+                        )}
+                        {saveState[activity.id]?.message && (
+                          <p
+                            aria-live="polite"
+                            className={`recommendation-message recommendation-message-${saveState[activity.id].status}`}
+                            role={saveState[activity.id].status === 'error' ? 'alert' : 'status'}
+                          >
+                            {saveState[activity.id].message}
+                          </p>
+                        )}
+                        {generationState[activity.id]?.message && (
+                          <p
+                            aria-live="polite"
+                            className={`recommendation-message recommendation-message-${generationState[activity.id].status}`}
+                            role={generationState[activity.id].status === 'error' ? 'alert' : 'status'}
+                          >
+                            {generationState[activity.id].message}
+                          </p>
+                        )}
+                        {deleteState[activity.id]?.message && (
+                          <p className="recommendation-message recommendation-message-error" role="alert">
+                            {deleteState[activity.id].message}
+                          </p>
+                        )}
+                      </div>
                     </div>
-                </article>
-              ))}
+                  </article>
+                )
+              })}
             </div>
           )}
         </section>

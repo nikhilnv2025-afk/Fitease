@@ -22,6 +22,8 @@ Create a PostgreSQL database named `Fitease` and add your local database setting
 
 Authentication requires a Base64-encoded `JWT_SECRET` that decodes to at least 32 bytes. Generate one with `openssl rand -base64 32` and add it to `.env`. Tokens expire after one hour by default; `JWT_EXPIRATION_MS` can override this. `CORS_ALLOWED_ORIGINS` is a comma-separated allowlist and defaults to `http://localhost:5173,http://127.0.0.1:5173`.
 
+The dashboard's temporary exercise recommendations use a separate Python Gemini service. Follow [AIService/README.md](../AIService/README.md) to configure and run it. The Gemini API key stays in `AIService/.env`; recommendations are displayed in page state only and are not saved.
+
 ## Running the Project
 
 On Windows:
