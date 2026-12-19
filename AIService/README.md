@@ -1,6 +1,8 @@
 # Fitease AI Recommendation Service
 
-This local Python microservice accepts an exercise type, duration, and calories burned, then asks Gemini for structured exercise guidance. The dashboard calls it through the Vite development-server proxy. The Gemini key and internal token stay in this service's `.env`, and generated recommendations are displayed only in the current page; they are not saved to the database.
+This local Python microservice accepts an exercise type, duration, and calories burned, then asks Gemini for structured exercise guidance. The dashboard calls it through the Vite development-server proxy. The Gemini key and internal token stay in this service's `.env`. The service itself does not write to the database; a generated result stays on the page unless the user explicitly saves it through the Java API.
+
+For the full application overview and end-to-end local setup, see the [project README](../README.md).
 
 ## Setup on Windows
 
